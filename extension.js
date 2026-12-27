@@ -1,10 +1,7 @@
 /**
  * @description This is a VS Code extension that interacts with the Windows Input Method Editor (IME) to manage input method states.
  * @author Bin YIN
- * @version 0.1.2
- * 
- * @todo
- * - 支持其他输入法
+ * @version 0.1.3
  * 
  */
 
@@ -12,7 +9,7 @@ const process = require('process');
 const vscode = require('vscode'); // The module 'vscode' contains the VS Code extensibility API
 const koffi = require('koffi');   // The module 'koffi' is used to call Win32 API functions. Useful doc:https://docs.ffffee.com/electron/electron-koffi/%E4%BB%80%E4%B9%88%E6%98%AFffi%EF%BC%8C%E6%AF%94%E5%A6%82node.js%E4%B8%AD%E6%9C%89%20koffi%E3%80%81node-ffi.html
 
-//#region Win32 API Module
+//#region Win32 IMM32 API
 // Define the types that used in Win32 API
 const HANDLE = koffi.pointer('HANDLE', koffi.opaque());
 const HWND = koffi.alias('HWND', HANDLE);
@@ -34,19 +31,6 @@ const SendMessageW = user32.func('LRESULT __stdcall SendMessageW(HWND, UINT, WPA
 const WM_IME_CONTROL = 0x283;
 const IMC_GETOPENSTATUS = 0x005;
 const IMC_SETOPENSTATUS = 0x006;
-//#endregion
-
-var lastCursorStyle = null; // 记录上一个光标样式
-var lastIMEStateOnInsert = null; // 记录上一个输入法状态
-
-const cursorStyleMap = {
-	'line': vscode.TextEditorCursorStyle.Line,
-	'block': vscode.TextEditorCursorStyle.Block,
-	'underline': vscode.TextEditorCursorStyle.Underline,
-	'line-thin': vscode.TextEditorCursorStyle.LineThin,
-	'block-outline': vscode.TextEditorCursorStyle.BlockOutline,
-	'underline-thin': vscode.TextEditorCursorStyle.UnderlineThin,
-};
 
 /**
  * 获取输入法的中英文状态
@@ -82,6 +66,76 @@ function setIMEState(imeState) {
     const result = SendMessageW(defaultIMEWnd, WM_IME_CONTROL, IMC_SETOPENSTATUS, imeState);
     return result;
 }
+//#endregion
+
+function switchToEnglishMode() {
+    setIMEState(0);
+}
+
+function switchToChineseMode() {
+    setIMEState(1);
+}
+
+var lastCursorStyle = null; // 记录上一个光标样式
+var lastIMEStateOnInsert = null; // 记录上一个输入法状态
+var rememberIMEStateOfInsert = true;
+var defaultIMEState_Insert = 1;
+var defaultIMEState_Normal = 0;
+var cursorStyleForInsert = null;
+var cursorStyleForNormal = null;
+
+const cursorStyleMap = {
+	'line': vscode.TextEditorCursorStyle.Line,
+	'block': vscode.TextEditorCursorStyle.Block,
+	'underline': vscode.TextEditorCursorStyle.Underline,
+	'line-thin': vscode.TextEditorCursorStyle.LineThin,
+	'block-outline': vscode.TextEditorCursorStyle.BlockOutline,
+	'underline-thin': vscode.TextEditorCursorStyle.UnderlineThin,
+};
+
+/**
+ * @param {vscode.TextEditorOptionsChangeEvent} event
+ */
+function handleTextEditorOptionsChange(event) {
+	const cursorStyle = event.options.cursorStyle;
+	let newState;
+
+	// 根据光标样式推断 Vim 模式
+	if (cursorStyle != lastCursorStyle) {
+		switch (cursorStyle) {
+			case cursorStyleForNormal: // entering Normal mode
+				if (rememberIMEStateOfInsert) {
+					lastIMEStateOnInsert = getIMEState();
+					if (lastIMEStateOnInsert == -1)
+						lastIMEStateOnInsert = defaultIMEState_Insert; // 获取失败，使用默认值
+
+					// outputChannel.appendLine(`Last IME state on Insert mode: ${lastIMEStateOnInsert}`);
+					// console.log(`Last IME state on Insert mode: ${lastIMEStateOnInsert}`);
+				}
+
+				newState = defaultIMEState_Normal;
+				setIMEState(defaultIMEState_Normal);
+				// outputChannel.appendLine(`IME state set to ${newState} for Normal mode.`);
+				// console.log(`IME state set to ${newState} for Normal mode.`);
+				lastCursorStyle = cursorStyle;
+				break;
+			case cursorStyleForInsert: // entering Insert mode
+				if (rememberIMEStateOfInsert) {
+					newState = lastIMEStateOnInsert;
+				} else {
+					newState = defaultIMEState_Insert;
+				}
+				setIMEState(newState);
+				// outputChannel.appendLine(`IME state set to ${newState} for Insert mode.`);
+				// console.log(`IME state set to ${newState} for Insert mode.`);
+				lastCursorStyle = cursorStyle;
+				break;
+			default:
+				// 其他模式不处理
+				break;
+		}
+	}
+}
 
 // This method is called when your extension is activated
 // Your extension is activated the very first time the command is executed
@@ -94,27 +148,30 @@ function activate(context) {
 		return;
 	}
 
-	// The command has been defined in the package.json file
-	const disposable = vscode.commands.registerCommand('vim-im-autoswitch.checkIMEState', function () {
-			const imeState = getIMEState();
-			vscode.window.showInformationMessage(`Current IME State: ${imeState}`);
-			// console.log('ime status:', imeState);
-		});
+	// The commands have been defined in the package.json file
+	const checkIMEStateDisposable = vscode.commands.registerCommand('vim-im-autoswitch.checkIMEState', function () {
+		const imeState = getIMEState();
+		vscode.window.showInformationMessage(`Current IME State: ${imeState}`);
+	});
 
-	context.subscriptions.push(disposable);
+	const switchToEnglishModeDisposable = vscode.commands.registerCommand('vim-im-autoswitch.switchToEnglishMode', switchToEnglishMode);
+
+	const switchToChineseModeDisposable = vscode.commands.registerCommand('vim-im-autoswitch.switchToChineseMode', switchToChineseMode);
+
+	context.subscriptions.push(
+		checkIMEStateDisposable,
+		switchToEnglishModeDisposable,
+		switchToChineseModeDisposable
+	);
 
 	// Logging channel
 	// const outputChannel = vscode.window.createOutputChannel('vim-im-autoswitch');
 
 	//#region Get configuration
 	const ourConfig = vscode.workspace.getConfiguration('vim-im-autoswitch');
-	let autoswitchEnable = ourConfig.get('enable', true);
-	if (!autoswitchEnable) {
-		return;
-	}
-	let rememberIMEStateOfInsert = ourConfig.get('rememberLastIMEState', true);
-	let defaultIMEState_Insert = ourConfig.get('default IME State for Insert Mode', 1);
-	let defaultIMEState_Normal = ourConfig.get('default IME State for Normal Mode', 0);
+	rememberIMEStateOfInsert = ourConfig.get('rememberLastIMEState', true);
+	defaultIMEState_Insert = ourConfig.get('default IME State for Insert Mode', 1);
+	defaultIMEState_Normal = ourConfig.get('default IME State for Normal Mode', 0);
 
 	const vimConfig = vscode.workspace.getConfiguration('vim');
 	if (!vimConfig) {
@@ -122,66 +179,24 @@ function activate(context) {
 		return;
 	}
 
-	let cursorStyleForNormal = vimConfig.get('cursorStylePerMode.normal');
-	let cursorStyleForInsert = vimConfig.get('cursorStylePerMode.insert');
-	if (!cursorStyleForNormal || !cursorStyleForInsert) {
+	let cursorStyleForNormalName = vimConfig.get('cursorStylePerMode.normal');
+	let cursorStyleForInsertName = vimConfig.get('cursorStylePerMode.insert');
+	if (!cursorStyleForNormalName || !cursorStyleForInsertName) {
 		vscode.window.showErrorMessage('vim-im-autoswitch: cursorStylePerMode is not set.');
 		return;
 	}
-	if (cursorStyleForNormal == cursorStyleForInsert) {
+	if (cursorStyleForNormalName == cursorStyleForInsertName) {
 		vscode.window.showErrorMessage('vim-im-autoswitch: vim.cursorStylePerMode is the same for normal and insert mode, so the vim-im-autoswitch will not work.');
 		return;
 	}
-	// console.log(`cursorStyleForNormal: ${cursorStyleForNormal}`);
-	// console.log(`cursorStyleForInsert: ${cursorStyleForInsert}`);
-	cursorStyleForInsert = cursorStyleMap[cursorStyleForInsert]; // 从 string 转成 vscode.cursorStyle
-	cursorStyleForNormal = cursorStyleMap[cursorStyleForNormal];
+	// console.log(`cursorStyleForNormal: ${cursorStyleForNormalName}`);
+	// console.log(`cursorStyleForInsert: ${cursorStyleForInsertName}`);
+	cursorStyleForInsert = cursorStyleMap[cursorStyleForInsertName]; // 从 string 转成 vscode.cursorStyle
+	cursorStyleForNormal = cursorStyleMap[cursorStyleForNormalName];
 	//#endregion Get configuration
 
-	
 	// 监听编辑器选项的变化（包括光标样式）
-	vscode.window.onDidChangeTextEditorOptions((event) => {
-		const cursorStyle = event.options.cursorStyle;
-		let newState;
-
-		// 根据光标样式推断 Vim 模式
-		if (cursorStyle != lastCursorStyle) {
-			switch (cursorStyle) {
-				case cursorStyleForNormal: // entering Normal mode
-					if (rememberIMEStateOfInsert) {
-						lastIMEStateOnInsert = getIMEState();
-						if (lastIMEStateOnInsert == -1) 
-							lastIMEStateOnInsert = defaultIMEState_Insert; // 获取失败，使用默认值
-
-						// outputChannel.appendLine(`Last IME state on Insert mode: ${lastIMEStateOnInsert}`);
-						// console.log(`Last IME state on Insert mode: ${lastIMEStateOnInsert}`);
-					}
-
-					newState = defaultIMEState_Normal;
-					setIMEState(defaultIMEState_Normal);
-					// outputChannel.appendLine(`IME state set to ${newState} for Normal mode.`);
-					// console.log(`IME state set to ${newState} for Normal mode.`);
-					lastCursorStyle = cursorStyle;
-					break;
-				case cursorStyleForInsert: // entering Insert mode
-					if (rememberIMEStateOfInsert) {
-						newState = lastIMEStateOnInsert;
-					} else {
-						newState = defaultIMEState_Insert;
-					}
-					setIMEState(newState);
-					// outputChannel.appendLine(`IME state set to ${newState} for Insert mode.`);
-					// console.log(`IME state set to ${newState} for Insert mode.`);
-					lastCursorStyle = cursorStyle;
-					break;
-				default:
-					// 其他模式不处理
-					break;
-			}
-
-		}
-	});
-
+	vscode.window.onDidChangeTextEditorOptions(handleTextEditorOptionsChange);
 }
 
 // This method is called when your extension is deactivated
@@ -190,4 +205,6 @@ function deactivate() {}
 module.exports = {
 	activate,
 	deactivate,
+	switchToEnglishMode,
+	switchToChineseMode
 }

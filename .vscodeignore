@@ -1,3 +1,5 @@
+# .vscodeignore 用于控制打包 VSIX 时哪些文件不包含进去，作用类似 .gitignore。
+
 .vscode/**
 .vscode-test/**
 test/**
@@ -8,3 +10,20 @@ vsc-extension-quickstart.md
 **/*.map
 **/eslint.config.mjs
 **/.vscode-test.*
+CHANGELOG.md
+dev_readme.md
+package-lock.json
+
+# Koffi: keep only Windows binaries needed by this Windows-only extension.
+node_modules/koffi/src/**
+node_modules/koffi/doc/**
+node_modules/koffi/vendor/**
+node_modules/koffi/CHANGELOG.md
+node_modules/koffi/README.md
+node_modules/koffi/build/koffi/darwin_*/**
+node_modules/koffi/build/koffi/freebsd_*/**
+node_modules/koffi/build/koffi/linux_*/**
+node_modules/koffi/build/koffi/musl_*/**
+node_modules/koffi/build/koffi/openbsd_*/**
+node_modules/koffi/build/koffi/win32_*/koffi.exp
+node_modules/koffi/build/koffi/win32_*/koffi.lib

@@ -2,11 +2,11 @@
   "name": "vim-im-autoswitch",
   "displayName": "vim-im-autoswitch",
   "description": "Auto switch chinese input method when VSCodeVim mode changes.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "ybroxy",
   "repository": {
     "type": "git",
-    "url": "git@github.com:ybisland/vim-im-autoswitch.git"
+    "url": "https://github.com/ybisland/vim-im-autoswitch.git"
   },
   "homepage": "https://github.com/ybisland/vim-im-autoswitch",
   "changelog": "https://github.com/ybisland/vim-im-autoswitch/blob/main/CHANGELOG.md",
@@ -31,18 +31,21 @@
     "commands": [
       {
         "command": "vim-im-autoswitch.checkIMEState",
-        "title": "Vim Im Autoswitch: Check IME State"
+        "title": "Vim IM Autoswitch: Check IME State"
+      },
+      {
+        "command": "vim-im-autoswitch.switchToEnglishMode",
+        "title": "Vim IM Autoswitch: Switch to English Mode"
+      },
+      {
+        "command": "vim-im-autoswitch.switchToChineseMode",
+        "title": "Vim IM Autoswitch: Switch to Chinese Mode"
       }
     ],
     "configuration": {
       "type": "object",
       "title": "Vim IM Autoswitch",
       "properties": {
-        "vim-im-autoswitch.enable": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable automatic switching of input method based on Vim mode."
-        },
         "vim-im-autoswitch.default IME State for Insert Mode": {
           "type": "number",
           "default": 1,

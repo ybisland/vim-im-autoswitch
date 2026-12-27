@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.3] - 2026-12-27
+### Added
+- 新增中英文输入法手动切换命令：
+  - `vim-im-autoswitch.switchToEnglishMode`
+  - `vim-im-autoswitch.switchToChineseMode`
+
+### Changed
+- 优化插件打包规则，只保留 Windows 平台运行所需的 Koffi 二进制。
+
+### Removed
+- 移除 `vim-im-autoswitch.enable` 设置。
+
 ## [0.1.2] - 2025-04-28
 ### Fixed
 - 修复未将koffi添加到依赖项问题。
