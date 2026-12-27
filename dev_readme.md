@@ -137,3 +137,7 @@ x86/x64 可能注册相同 CLSID 及不同 DLL，也可能使用不同 CLSID。
 繁体中文大易 E429B25A-E5D3-4D1F-9BE3-0C608477E3A1 401 0
 
 微软简体输入法可以通过TSF来切换模式，这一部分之后再做。
+
+## 新增输入法支持
+
+tools下面有两个py脚本，用来查看IMM32 TSF的输入法信息的，比如clsid、open status、conversion等，可以用来新增输入法支持。
