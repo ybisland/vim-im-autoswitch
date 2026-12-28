@@ -10,7 +10,6 @@ vsc-extension-quickstart.md
 **/*.map
 **/eslint.config.mjs
 **/.vscode-test.*
-CHANGELOG.md
 dev_readme.md
 package-lock.json
 
