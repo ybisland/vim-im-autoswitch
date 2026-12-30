@@ -29,6 +29,8 @@ const ImmGetDefaultIMEWnd = imm32.func('HWND __stdcall ImmGetDefaultIMEWnd(HWND)
 const SendMessageW = user32.func('LRESULT __stdcall SendMessageW(HWND, UINT, WPARAM, LPARAM)');
 
 const WM_IME_CONTROL = 0x283;
+const IMC_GETCONVERSIONMODE = 0x001;
+const IMC_SETCONVERSIONMODE = 0x002;
 const IMC_GETOPENSTATUS = 0x005;
 const IMC_SETOPENSTATUS = 0x006;
 
@@ -36,7 +38,7 @@ const IMC_SETOPENSTATUS = 0x006;
  * 获取输入法的中英文状态
  * @returns {number} 输入法的中英文状态，-1 表示获取失败。
  */
-function getIMEState() {
+function getOpenStatus() {
     const hWnd = GetForegroundWindow();
 	if (!hWnd)
 		return -1;
@@ -54,7 +56,7 @@ function getIMEState() {
  * @param {number} imeState 输入法的状态码
  * @returns {number} 1 表示成功，0 表示失败。
  */
-function setIMEState(imeState) {
+function setOpenStatus(imeState) {
     const hWnd = GetForegroundWindow();
     if (!hWnd) 
         return -1; // 获取失败
@@ -66,14 +68,60 @@ function setIMEState(imeState) {
     const result = SendMessageW(defaultIMEWnd, WM_IME_CONTROL, IMC_SETOPENSTATUS, imeState);
     return result;
 }
+
+/**
+ * 获取 IMM 的 Conversion Mode
+ * @returns {number} IMM 的 Conversion Mode，-1 表示获取失败。
+ */
+function getConversionCode() {
+    const hWnd = GetForegroundWindow();
+    if (!hWnd)
+        return -1;
+
+    const defaultIMEWnd = ImmGetDefaultIMEWnd(hWnd);
+    if (!defaultIMEWnd)
+        return -1;
+
+    const result = SendMessageW(defaultIMEWnd, WM_IME_CONTROL, IMC_GETCONVERSIONMODE, 0);
+    return result;
+}
+
+/**
+ * 设置 IMM 的 Conversion Mode
+ * @param {number} conversionCode IMM 的 Conversion Mode
+ * @returns {number} -1 表示参数或获取失败，其他值表示 SendMessageW 的返回值。
+ */
+function setConversionCode(conversionCode) {
+    if (!Number.isInteger(conversionCode) || conversionCode < 0 || conversionCode > 0xffffffff)
+        return -1;
+
+    const hWnd = GetForegroundWindow();
+    if (!hWnd)
+        return -1;
+
+    const defaultIMEWnd = ImmGetDefaultIMEWnd(hWnd);
+    if (!defaultIMEWnd)
+        return -1;
+
+    const result = SendMessageW(defaultIMEWnd, WM_IME_CONTROL, IMC_SETCONVERSIONMODE, conversionCode);
+    return result;
+}
 //#endregion
 
+/**
+ * 获取前台窗口当前使用的输入法或键盘布局信息
+ * @returns {{source: string, isIME: boolean, name: string|null, description: string|null, imeFileName: string|null, klid: string|null}|null}
+ */
+function getActiveIME() {
+    
+}
+
 function switchToEnglishMode() {
-    setIMEState(0);
+    setOpenStatus(0);
 }
 
 function switchToChineseMode() {
-    setIMEState(1);
+    setOpenStatus(1);
 }
 
 var lastCursorStyle = null; // 记录上一个光标样式
@@ -105,18 +153,13 @@ function handleTextEditorOptionsChange(event) {
 		switch (cursorStyle) {
 			case cursorStyleForNormal: // entering Normal mode
 				if (rememberIMEStateOfInsert) {
-					lastIMEStateOnInsert = getIMEState();
+					lastIMEStateOnInsert = getOpenStatus();
 					if (lastIMEStateOnInsert == -1)
 						lastIMEStateOnInsert = defaultIMEState_Insert; // 获取失败，使用默认值
-
-					// outputChannel.appendLine(`Last IME state on Insert mode: ${lastIMEStateOnInsert}`);
-					// console.log(`Last IME state on Insert mode: ${lastIMEStateOnInsert}`);
 				}
 
 				newState = defaultIMEState_Normal;
-				setIMEState(defaultIMEState_Normal);
-				// outputChannel.appendLine(`IME state set to ${newState} for Normal mode.`);
-				// console.log(`IME state set to ${newState} for Normal mode.`);
+				setOpenStatus(defaultIMEState_Normal);
 				lastCursorStyle = cursorStyle;
 				break;
 			case cursorStyleForInsert: // entering Insert mode
@@ -125,9 +168,7 @@ function handleTextEditorOptionsChange(event) {
 				} else {
 					newState = defaultIMEState_Insert;
 				}
-				setIMEState(newState);
-				// outputChannel.appendLine(`IME state set to ${newState} for Insert mode.`);
-				// console.log(`IME state set to ${newState} for Insert mode.`);
+				setOpenStatus(newState);
 				lastCursorStyle = cursorStyle;
 				break;
 			default:
@@ -148,24 +189,36 @@ function activate(context) {
 		return;
 	}
 
+	//#region Register VSCode Command
 	// The commands have been defined in the package.json file
-	const checkIMEStateDisposable = vscode.commands.registerCommand('vim-im-autoswitch.checkIMEState', function () {
-		const imeState = getIMEState();
-		vscode.window.showInformationMessage(`Current IME State: ${imeState}`);
+	const checkOpenStatusDisposable = vscode.commands.registerCommand('vim-im-autoswitch.checkOpenStatus', function () {
+		const imeState = getOpenStatus();
+		vscode.window.showInformationMessage(`Current Open Status: ${imeState}`);
+	});
+
+	const checkConversionCodeDisposable = vscode.commands.registerCommand('vim-im-autoswitch.checkConversionCode', function () {
+		const conversionCode = getConversionCode();
+		vscode.window.showInformationMessage(`Current Conversion Code: ${conversionCode} (0x${conversionCode.toString(16).toUpperCase()})`);
+	});
+
+	const checkActiveIMEDisposable = vscode.commands.registerCommand('vim-im-autoswitch.checkActiveIME', function () {
 	});
 
 	const switchToEnglishModeDisposable = vscode.commands.registerCommand('vim-im-autoswitch.switchToEnglishMode', switchToEnglishMode);
 
 	const switchToChineseModeDisposable = vscode.commands.registerCommand('vim-im-autoswitch.switchToChineseMode', switchToChineseMode);
 
-	context.subscriptions.push(
-		checkIMEStateDisposable,
-		switchToEnglishModeDisposable,
-		switchToChineseModeDisposable
-	);
+	const setConversionCodeDisposable = vscode.commands.registerCommand('vim-im-autoswitch.setConversionCode', setConversionCode);
 
-	// Logging channel
-	// const outputChannel = vscode.window.createOutputChannel('vim-im-autoswitch');
+	context.subscriptions.push(
+		checkOpenStatusDisposable,
+		checkConversionCodeDisposable,
+		checkActiveIMEDisposable,
+		switchToEnglishModeDisposable,
+		switchToChineseModeDisposable,
+		setConversionCodeDisposable
+	);
+	//#endregion Register VSCode Command
 
 	//#region Get configuration
 	const ourConfig = vscode.workspace.getConfiguration('vim-im-autoswitch');
@@ -197,6 +250,11 @@ function activate(context) {
 
 	// 监听编辑器选项的变化（包括光标样式）
 	vscode.window.onDidChangeTextEditorOptions(handleTextEditorOptionsChange);
+
+	// Public API for other plugins
+	return {
+
+	}
 }
 
 // This method is called when your extension is deactivated

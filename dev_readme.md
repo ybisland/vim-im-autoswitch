@@ -21,6 +21,25 @@ Run Extension
 
 新开的窗口里，插件就已经被加载了，可以正常调试。
 
+### activate()的返回值 和 module.exports 都是什么用？
+
+两者是不同层级的导出：
+
+- `module.exports` 是 `extension.js` 这个模块向 VS Code 暴露的入口：
+    - activate(context)：插件激活时由 VS Code 调用。
+    - deactivate()：插件退出时调用。
+    - 也可以导出内部工具函数，例如 setConversionCode。
+- activate(context) 的返回值是插件对外提供的公开 API(给其他插件使用)：
+    - 返回值会赋给 vscode.extensions.getExtension(...).exports。
+    - 其他 VS Code 扩展应通过这个对象调用：
+    ```js
+    const extension = vscode.extensions.getExtension('ybroxy.vim-im-autoswitch');
+    await extension.activate();
+    extension.exports.setConversionCode(0x0401);
+    ```
+
+
+
 
 ## 输入法状态的不同标志位
 

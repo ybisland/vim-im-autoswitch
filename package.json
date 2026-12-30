@@ -31,8 +31,16 @@
   "contributes": {
     "commands": [
       {
-        "command": "vim-im-autoswitch.checkIMEState",
-        "title": "Vim IM Autoswitch: Check IME State"
+        "command": "vim-im-autoswitch.checkOpenStatus",
+        "title": "Vim IM Autoswitch: Check IMM Open Status"
+      },
+      {
+        "command": "vim-im-autoswitch.checkConversionCode",
+        "title": "Vim IM Autoswitch: Check IMM Conversion Code"
+      },
+      {
+        "command": "vim-im-autoswitch.checkActiveIME",
+        "title": "Vim IM Autoswitch: Check Active Input Method"
       },
       {
         "command": "vim-im-autoswitch.switchToEnglishMode",
@@ -41,6 +49,10 @@
       {
         "command": "vim-im-autoswitch.switchToChineseMode",
         "title": "Vim IM Autoswitch: Switch to Chinese Mode"
+      },
+      {
+        "command": "vim-im-autoswitch.setConversionCode",
+        "title": "Vim IM Autoswitch: Set IMM Conversion Code"
       }
     ],
     "configuration": {
